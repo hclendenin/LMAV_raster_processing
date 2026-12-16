@@ -5,14 +5,23 @@
 library(terra)
 
 args <- commandArgs(trailingOnly = TRUE)
-in_nlcd     <- ifelse(length(args) >= 1, args[1], "/project/hrclndnn/landgen/lndcvrNLCD.asc")
+in_nlcd     <- ifelse(length(args) >= 1, args[1], "00_inputs/FullClasses_LMAV_NLCD_25k.tif")
 template_fn <- ifelse(length(args) >= 2, args[2], "/project/hrclndnn/landgen/landcover/lndcvr_463.asc")
 out_dir     <- ifelse(length(args) >= 3, args[3], "01_spatial_preparation")
 dir.create(out_dir, showWarnings = FALSE, recursive = TRUE)
 
+target_crs <- "EPSG:26915"
+aea_wgs84  <- "+proj=aea +lat_0=23 +lon_0=-96 +lat_1=29.5 +lat_2=45.5 +x_0=0 +y_0=0 +datum=WGS84 +units=m +no_defs"
+
 r    <- rast(in_nlcd)
 tmpl <- rast(template_fn)
-target_crs <- crs(tmpl)
+
+if (crs(tmpl) == "") crs(tmpl) <- target_crs
+
+if (grepl("AEA_WGS84", crs(r), ignore.case = TRUE) || crs(r) == "") {
+  message("[", Sys.time(), "] Assigning explicit Conus Albers WGS84 definition to input NLCD...")
+  crs(r) <- aea_wgs84
+}
 
 # 1. Enforce exact 30m square pixels in the template's CRS
 if (!same.crs(r, tmpl) || !all(round(res(r), 4) == 30)) {
