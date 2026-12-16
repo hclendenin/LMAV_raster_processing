@@ -13,13 +13,6 @@ inputs:
   #check path
 
   
-  # Sampling coordinates & genetic distance matrix
-  points_aea: "/project/hrclndnn/landgen/landcover/LMAV_points_aea.rds"
-  #check aea
-  points_utm: "/project/hrclndnn/landgen/landcover/LMAV_points.rds"
-  #check utm
-  fst_matrix: "/project/hrclndnn/landgen/landcover/LMAV_fst.rds"
-  
   # Aligned 463m distance & cost surfaces
   dist_ag_463: "/project/pdchnsky/LMAV/ascii/LMAV_layers/dist_ag_463_nozero.asc"
   dist_nat_463: "/project/hrclndnn/landgen/dist_nat_463_nozero.asc"

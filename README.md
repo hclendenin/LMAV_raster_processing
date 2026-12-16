@@ -2,6 +2,11 @@
 
 End-to-end reproducible workflow to reprocess NLCD land cover, compute multi-scale landscape metrics (`landscapemetrics`), validate raster alignment, and fit circuit-theory (`radish`/`terradish`) and MLPE landscape genetic models for Louisiana black bears in the Lower Mississippi Alluvial Valley (LMAV).
 
+Analysis notes:
+NAD8e3/UTM Zone 15N (EPSG: 26915) is preferred projection for LMAV; inputs and intermediate files are standardized to this projection
+
+Coordinates and FST matrix for samples generated separately, TBD. 
+
 ## Pipeline Architecture
 All scripts live in `scripts/` (mirrored by stage number) and write outputs to corresponding git-ignored stage directories:
 
