@@ -1,0 +1,15 @@
+# R & Snakemake artifacts
+.Rhistory
+.RData
+.Rproj.user
+.snakemake/
+work/
+.nextflow*
+
+# Spatial data & outputs (keep folder structure via .gitkeep)
+data/raw/*
+data/interim/*
+data/processed/*
+results/*
+!data/**/.gitkeep
+!results/.gitkeep
