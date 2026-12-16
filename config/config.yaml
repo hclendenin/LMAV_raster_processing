@@ -12,7 +12,14 @@ inputs:
   template_463: "/project/hrclndnn/landgen/landcover/lndcvr_463.asc"
   #check path
 
-  
+  # Sampling coordinates & genetic distance matrix (verified 61 samples)
+reference_inputs:
+  points_aea: "/project/hrclndnn/landgen/fragstats_rasters/LMAV_points_aea.rds" #Conus Albers Equal Area +datum=WGS84 
+  points_utm: "/project/hrclndnn/landgen/LMAV_points.rds" #NAD83 / UTM Zone 15N (EPSG:26915) 
+  fst_matrix: "/project/hrclndnn/landgen/LMAV_fst.rds" #ordered FST matrix
+  coords_txt: "/project/hrclndnn/landgen/LMAV_coords.txt" #includes coords and sample IDs
+  fst_txt: "/project/hrclndnn/landgen/LMAV_popkin_pairwiseFST.txt" #raw popkin FST output to verify order; not yet filtered to exclude relatives
+
   # Aligned 463m distance & cost surfaces
   dist_ag_463: "/project/pdchnsky/LMAV/ascii/LMAV_layers/dist_ag_463_nozero.asc"
   dist_nat_463: "/project/hrclndnn/landgen/dist_nat_463_nozero.asc"
