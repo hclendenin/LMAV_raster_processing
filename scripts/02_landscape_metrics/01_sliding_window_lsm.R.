@@ -1,0 +1,75 @@
+# note-- this wasn't used in final analyses
+# runs 6-class NLCD across 5km, 25km, and 50km
+
+library(terra)
+library(landscapemetrics)
+
+args <- commandArgs(trailingOnly = TRUE)
+in_nlcd  <- ifelse(length(args) >= 1, args[1], "01_spatial_preparation/NLCD_500m_6classes.tif")
+out_dir  <- ifelse(length(args) >= 2, args[2], "02_landscape_metrics/sliding_window")
+dir.create(out_dir, showWarnings = FALSE, recursive = TRUE)
+
+r_6class <- rast(in_nlcd)
+r_6class <- as.factor(r_6class)
+
+# Verify landscape formatting for landscapemetrics
+check_landscape(r_6class)
+
+# Map class IDs (1:6) to your standard filename slugs
+class_map <- c(
+  "1" = "water",
+  "2" = "dev",
+  "3" = "forest",
+  "4" = "herb",
+  "5" = "crop",
+  "6" = "wetland"
+)
+
+scales_m <- c("5km" = 5000, "25km" = 25000, "50km" = 50000)
+res_m    <- res(r_6class)[1]  # Assumes square pixels in EPSG:26915
+
+class_metrics <- c("lsm_c_clumpy", "lsm_c_pland", "lsm_c_shape_mn")
+land_metrics  <- c("lsm_l_contag", "lsm_l_split")
+
+gdal_opts <- c("COMPRESS=LZW", "TILED=YES")
+
+for (scale_name in names(scales_m)) {
+  scale_val <- scales_m[[scale_name]]
+  
+  # Compute odd pixel window size centered on focal cell
+  win_px <- round(scale_val / res_m)
+  win_px <- ifelse(win_px %% 2 == 0, win_px + 1, win_px)
+  win_mat <- matrix(1, nrow = win_px, ncol = win_px)
+  
+  message(sprintf("[%s] Scale %s -> %dx%d px (%dm)",
+                  Sys.time(), scale_name, win_px, win_px, win_px * res_m))
+  
+  # 1. Landscape-level moving window metrics
+  land_res <- window_lsm(r_6class, what = land_metrics, window = win_mat)
+  for (m in land_metrics) {
+    r_out <- land_res[[1]][[m]]
+    short_m <- sub("^lsm_l_", "", m)
+    writeRaster(r_out,
+                file.path(out_dir, sprintf("%s_%s_landscape.tif", short_m, scale_name)),
+                overwrite = TRUE, gdal = gdal_opts)
+  }
+  
+  # 2. Class-level moving window metrics (returns one raster per class)
+  class_res <- window_lsm(r_6class, what = class_metrics, window = win_mat)
+  for (m in class_metrics) {
+    short_m <- sub("^lsm_c_", "", m)
+    metric_stack <- class_res[[1]][[m]]
+    
+    for (cls_id in names(class_map)) {
+      cls_slug <- class_map[[cls_id]]
+      layer_idx <- grep(paste0("_", cls_id, "$"), names(metric_stack))
+      
+      if (length(layer_idx) == 1) {
+        r_cls <- metric_stack[[layer_idx]]
+        writeRaster(r_cls,
+                    file.path(out_dir, sprintf("%s_%s_%s.tif", short_m, scale_name, cls_slug)),
+                    overwrite = TRUE, gdal = gdal_opts)
+      }
+    }
+  }
+}
