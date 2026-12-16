@@ -34,3 +34,15 @@ work/
 # OS & Editor clutter
 .DS_Store
 Thumbs.db
+
+# Ignore symlinked data stage directories (stored on /project/hrclndnn/LMAV_bears_data)
+00_inputs
+01_spatial_preparation
+02_landscape_metrics
+03_raster_QA
+04_sampling_extraction
+05_model_fitting
+06_model_summaries
+07_figures
+08_outputs
+logs/
