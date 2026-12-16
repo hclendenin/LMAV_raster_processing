@@ -1,15 +1,36 @@
-# R & Snakemake artifacts
-.Rhistory
-.RData
-.Rproj.user
-.snakemake/
-work/
-.nextflow*
+# Spatial & Raster Data (prevent large files from entering Git history)
+*.tif
+*.tiff
+*.asc
+*.ovr
+*.aux.xml
+*.tfw
+*.prj
+*.shp
+*.shx
+*.dbf
+*.gpkg
 
-# Spatial data & outputs (keep folder structure via .gitkeep)
+# Local pipeline data & output directories (preserve folder structure)
 data/raw/*
 data/interim/*
 data/processed/*
 results/*
 !data/**/.gitkeep
 !results/.gitkeep
+
+# R & RStudio
+.Rhistory
+.RData
+.Rproj.user/
+*.Rproj
+
+# Snakemake & Nextflow
+.snakemake/
+work/
+.nextflow*
+*.log
+
+# OS & Editor clutter
+.DS_Store
+Thumbs.db
