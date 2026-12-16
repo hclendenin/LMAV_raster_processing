@@ -1,6 +1,6 @@
 #!/bin/bash
 #SBATCH --job-name=lmav_stage01
-#SBATCH --partition=computeq
+#SBATCH --partition=acomputeq
 #SBATCH --nodes=1
 #SBATCH --ntasks=1
 #SBATCH --cpus-per-task=4
