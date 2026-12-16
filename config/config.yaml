@@ -1,39 +1,37 @@
 project_name: "LMAV_bears"
 
-# External cluster source paths (read-only inputs)
 source_paths:
   hrclndnn_root: "/project/hrclndnn/landgen"
+  landcover_dir: "/project/hrclndnn/landgen/landcover"
   pdchnsky_root: "/project/pdchnsky/LMAV/ascii/LMAV_layers"
 
-# Stage 00: Raw inputs to symlink or ingest into 00_inputs/
 inputs:
+  # Landcover & template grids
   raw_nlcd: "/project/hrclndnn/landgen/lndcvrNLCD.asc"
+  #check path
   template_463: "/project/hrclndnn/landgen/landcover/lndcvr_463.asc"
-  dist_ag_lmav: "/project/pdchnsky/LMAV/ascii/LMAV_layers/dist_ag_463_nozero.asc"
-  dist_nat: "/project/hrclndnn/landgen/dist_nat_463_nozero.asc"
-  dist_rds: "/project/hrclndnn/landgen/dist_rds_463_nozero.asc"
+  #check path
+
+  
+  # Sampling coordinates & genetic distance matrix
+  points_aea: "/project/hrclndnn/landgen/landcover/LMAV_points_aea.rds"
+  #check aea
+  points_utm: "/project/hrclndnn/landgen/landcover/LMAV_points.rds"
+  #check utm
+  fst_matrix: "/project/hrclndnn/landgen/landcover/LMAV_fst.rds"
+  
+  # Aligned 463m distance & cost surfaces
+  dist_ag_463: "/project/pdchnsky/LMAV/ascii/LMAV_layers/dist_ag_463_nozero.asc"
+  dist_nat_463: "/project/hrclndnn/landgen/dist_nat_463_nozero.asc"
+  dist_rds_463: "/project/hrclndnn/landgen/dist_rds_463_nozero.asc"
+  costsurf_f_463: "/project/hrclndnn/landgen/clark_layers/costsurf_f_463.asc"
+  costsurf_m_463: "/project/hrclndnn/landgen/clark_layers/costsurf_m_463.asc"
   riparian_binary: "/project/hrclndnn/landgen/fragstats_rasters/riparian_binary_500m.tif"
   dist_riparian: "/project/hrclndnn/landgen/fragstats_rasters/dist_to_riparian.tif"
-  costsurf_f: "/project/hrclndnn/landgen/clark_layers/costsurf_f_463.asc"
-  costsurf_m: "/project/hrclndnn/landgen/clark_layers/costsurf_m_463.asc"
   ibd_surface: "/project/hrclndnn/landgen/ibd.asc"
-  # sampling_coords: "00_inputs/bear_samples.csv"   # Add path once confirmed
 
-# Stage 01 & 02: Processing parameters for rerun
 parameters:
-  target_epsg: 5070              # Confirm via 03_raster_QA audit
-  nlcd_classes: [1, 2, 3, 4, 5, 6] # Water, Dev, Forest, Herb, Crop, Wetland
+  nlcd_res_m: 30
   window_sizes_m: [5000, 25000, 50000]
   metrics: ["lsm_c_clumpy", "lsm_c_pland", "lsm_c_shape_mn"]
   max_active_cells: 1000000
-
-# Legacy rasters (for optional QA comparison in 03_raster_QA)
-legacy_reference:
-  reclass_nlcd: "/project/hrclndnn/landgen/NLCD_6_categories.asc"
-  clumpy_5km_fixed:
-    - "/project/hrclndnn/landgen/fragstats_rasters/clumpy_5km_water_NAcorrected_fixed.tif"
-    - "/project/hrclndnn/landgen/fragstats_rasters/clumpy_5km_dev_NAcorrected_fixed.tif"
-    - "/project/hrclndnn/landgen/fragstats_rasters/clumpy_5km_forest_NAcorrected_fixed.tif"
-    - "/project/hrclndnn/landgen/fragstats_rasters/clumpy_5km_herb_NAcorrected_fixed.tif"
-    - "/project/hrclndnn/landgen/fragstats_rasters/clumpy_5km_crop_NAcorrected_fixed.tif"
-    - "/project/hrclndnn/landgen/fragstats_rasters/clumpy_5km_wetland_NAcorrected_fixed.tif"
