@@ -1,0 +1,5 @@
+Starting Stage 01a (NLCD reclassification) at Wed Dec 16 15:39:52 CST 2026
+Fatal error: cannot open file 'scripts/01_spatial_preparation/01_reclassify_nlcd.R': No such file or directory
+Starting Stage 01b (Coords & 463m covariates) at Wed Dec 16 15:39:52 CST 2026
+Fatal error: cannot open file 'scripts/01_spatial_preparation/02_prep_coords_and_covariates.R': No such file or directory
+Stage 01 finished at Wed Dec 16 15:39:52 CST 2026
