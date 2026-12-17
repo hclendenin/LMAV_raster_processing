@@ -11,12 +11,15 @@ Coordinates and FST matrix for samples generated separately, documentation TBD.
 All scripts live in `scripts/` (mirrored by stage number) and write outputs to corresponding git-ignored stage directories:
 
 | Stage | Directory | Purpose |
-| :--- | :--- | :--- |
-| **00** | `00_inputs/` | Symlinked raw NLCD (`lndcvrNLCD.asc`), distance/cost layers, shapefiles, and bear sampling coordinates |
-| **01** | `01_spatial_preparation/` | 6-category NLCD reclassification, spatial aggregation (`463 m` grid), and distance/cost standardization |
-| **02** | `02_landscape_metrics/` | Fixed-tile and sliding-window (`5 km`, `25 km`, `50 km`) calculations for `clumpy`, `pland`, and `shape_mn` |
-| **03** | `03_raster_QA/` | Automated `CLUMPY` edge/NA corrections, CRS/origin/NA-mask verification, and cell-count audits |
-| **04** | `04_sampling_extraction/` | Covariate extraction at sampling coordinates, final raster QC, and prep to output to Radish snakemake pipeline |
+|  00  | 00_inputs/ | Symlinked raw NLCD (`lndcvrNLCD.asc`), distance/cost layers, shapefiles, and bear sampling coordinates |
+
+|   01.  | 01_spatial_preparation/ | 6-category NLCD reclassification, spatial aggregation (`463 m` grid), and distance/cost standardization |
+
+|   02.  | 02_landscape_metrics/ | Fixed-tile and sliding-window (5 km, 25 km, 50 km) calculations for landscape metrics (RADISH models focus on clumpy, pland, and shape_mn |
+
+|  03.  | 03_raster_QA/ | Automated `CLUMPY` edge/NA corrections, CRS/origin/NA-mask verification, and cell-count audits |
+
+|  04  | 04_sampling_extraction/ | Covariate extraction at sampling coordinates, final raster QC, and prep to output to Radish snakemake pipeline |
 
 
 ## External Cluster Data Sources
