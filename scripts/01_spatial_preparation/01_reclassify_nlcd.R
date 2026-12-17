@@ -1,8 +1,7 @@
-#Enforces exact 30 m square pixels in NAD83 / UTM Zone 15N (EPSG:26915) before aggregating (fixing the 32.92 × 33.44 m pixel distortion).
-#Keeps others = NA so background pixels outside the LMAV study boundary are never overwritten with 0.
-#Uses consistent expand = FALSE across all modal aggregations so 500 m and 1 km outputs share identical dimensions.
-
 library(terra)
+
+# Keep terra memory usage safe and stream temporary chunks to fast local /tmp
+terraOptions(memfrac = 0.5, tempdir = "/tmp")
 
 args <- commandArgs(trailingOnly = TRUE)
 in_nlcd     <- ifelse(length(args) >= 1, args[1], "00_inputs/FullClasses_LMAV_NLCD_25k.tif")
@@ -23,15 +22,8 @@ if (grepl("AEA_WGS84", crs(r), ignore.case = TRUE) || crs(r) == "") {
   crs(r) <- aea_wgs84
 }
 
-# 1. Enforce exact 30m square pixels in the template's CRS
-if (!same.crs(r, tmpl) || !all(round(res(r), 4) == 30)) {
-  message("[", Sys.time(), "] Projecting/snapping NLCD to exact 30m template CRS...")
-  r <- project(r, target_crs, res = 30, method = "near")
-}
-
-r[is.nan(r)] <- NA
-
-# 2. 6-Class NLCD Reclassification (Barren 31 grouped with Open/Herb Class 4)
+# 1. Reclassify FIRST (shrinks raster to 1-byte integers before reprojection)
+message("[", Sys.time(), "] Reclassifying raw NLCD into 6-class and 4-class integer grids...")
 m_6class <- matrix(c(
   11, 1,                      # Open Water
   21, 2, 22, 2, 23, 2, 24, 2, # Developed
@@ -42,14 +34,8 @@ m_6class <- matrix(c(
   90, 6, 95, 6                # Wetlands
 ), ncol = 2, byrow = TRUE)
 
-r_6class <- as.factor(classify(r, m_6class, others = NA))
-levels(r_6class)[[1]] <- data.frame(
-  ID = 1:6,
-  Class_Name = c("Open Water", "Developed", "Forest",
-                 "Shrub/Grassland/Pasture", "Crops", "Wetlands")
-)
+r_6class_raw <- classify(r, m_6class, others = NA, datatype = "INT1U")
 
-# 3. 4-Class NLCD Reclassification (Barren 31 grouped with Natural Cover Class 3)
 m_4class <- matrix(c(
   11, 1,                                                  # Open Water
   21, 2, 22, 2, 23, 2, 24, 2,                             # Developed
@@ -57,26 +43,48 @@ m_4class <- matrix(c(
   81, 4, 82, 4                                            # Agriculture
 ), ncol = 2, byrow = TRUE)
 
-r_4class <- as.factor(classify(r, m_4class, others = NA))
+r_4class_raw <- classify(r, m_4class, others = NA, datatype = "INT1U")
+rm(r); gc()
+
+# 2. Project & snap 1-byte integer rasters to exact 30m EPSG:26915 grid
+message("[", Sys.time(), "] Projecting 6-class & 4-class rasters to exact 30m EPSG:26915...")
+r_6class <- project(r_6class_raw, target_crs, res = 30, method = "near", datatype = "INT1U")
+rm(r_6class_raw); gc()
+
+r_4class <- project(r_4class_raw, target_crs, res = 30, method = "near", datatype = "INT1U")
+rm(r_4class_raw); gc()
+
+# Attach factor RAT tables
+r_6class <- as.factor(r_6class)
+levels(r_6class)[[1]] <- data.frame(
+  ID = 1:6,
+  Class_Name = c("Open Water", "Developed", "Forest",
+                 "Shrub/Grassland/Pasture", "Crops", "Wetlands")
+)
+
+r_4class <- as.factor(r_4class)
 levels(r_4class)[[1]] <- data.frame(
   ID = 1:4,
   Class_Name = c("Open Water", "Developed", "Natural Cover", "Agriculture")
 )
 
-# 4. Consistent Modal Aggregation
+# 3. Consistent Modal Aggregation
 agg_modal <- function(x, fact_n) {
   out <- aggregate(x, fact = fact_n, fun = "modal", na.rm = TRUE, expand = FALSE)
   if (is.factor(x)) levels(out)[[1]] <- levels(x)[[1]]
   return(out)
 }
 
+message("[", Sys.time(), "] Aggregating to 500m and 1km grids...")
 r_500m_6class <- agg_modal(r_6class, 17)
 r_1km_6class  <- agg_modal(r_6class, 33)
 r_500m_4class <- agg_modal(r_4class, 17)
 
 gdal_opts <- c("COMPRESS=LZW", "TILED=YES")
-writeRaster(r_6class,      file.path(out_dir, "NLCD_30m_6classes.tif"),  overwrite = TRUE, gdal = gdal_opts)
-writeRaster(r_500m_6class, file.path(out_dir, "NLCD_500m_6classes.tif"), overwrite = TRUE, gdal = gdal_opts)
-writeRaster(r_1km_6class,  file.path(out_dir, "NLCD_1km_6classes.tif"),  overwrite = TRUE, gdal = gdal_opts)
-writeRaster(r_4class,      file.path(out_dir, "NLCD_30m_4classes.tif"),  overwrite = TRUE, gdal = gdal_opts)
-writeRaster(r_500m_4class, file.path(out_dir, "NLCD_500m_4classes.tif"), overwrite = TRUE, gdal = gdal_opts)
+writeRaster(r_6class,      file.path(out_dir, "NLCD_30m_6classes.tif"),  overwrite = TRUE, gdal = gdal_opts, datatype = "INT1U")
+writeRaster(r_500m_6class, file.path(out_dir, "NLCD_500m_6classes.tif"), overwrite = TRUE, gdal = gdal_opts, datatype = "INT1U")
+writeRaster(r_1km_6class,  file.path(out_dir, "NLCD_1km_6classes.tif"),  overwrite = TRUE, gdal = gdal_opts, datatype = "INT1U")
+writeRaster(r_4class,      file.path(out_dir, "NLCD_30m_4classes.tif"),  overwrite = TRUE, gdal = gdal_opts, datatype = "INT1U")
+writeRaster(r_500m_4class, file.path(out_dir, "NLCD_500m_4classes.tif"), overwrite = TRUE, gdal = gdal_opts, datatype = "INT1U")
+
+message("[", Sys.time(), "] Stage 01a (NLCD reclassification) complete.")
