@@ -77,7 +77,7 @@ for (f in sort(tile_files)) {
 }
 
 summary_table <- bind_rows(summary_rows) %>% arrange(metric, class, scale)
-print(summary_table, n = 100)
+print(summary_table)
 
 write_xlsx(summary_table, file.path(out_dir, "LMAV_fixed_tile_QA_summary.xlsx"))
 write.csv(summary_table, file.path(out_dir, "LMAV_fixed_tile_QA_summary.csv"), row.names = FALSE)
