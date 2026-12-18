@@ -7,7 +7,8 @@ qa_dir   <- ifelse(length(args) >= 1, args[1], "03_raster_QA")
 prep_dir <- ifelse(length(args) >= 2, args[2], "01_spatial_preparation")
 out_dir  <- ifelse(length(args) >= 3, args[3], "04_sampling_extraction")
 
-unscaled_dir <- file.path(out_dir, "individual_layers_unscaled")
+rel_layer_dir <- "individual_layers_unscaled"
+unscaled_dir  <- file.path(out_dir, rel_layer_dir)
 dir.create(unscaled_dir, showWarnings = FALSE, recursive = TRUE)
 abs_out_dir <- normalizePath(out_dir, mustWork = TRUE)
 
@@ -19,7 +20,7 @@ stopifnot(
   "SampleID order mismatch between points and FST!" = identical(pts_sf$SampleID, rownames(fst_mat))
 )
 
-# Convert sf -> sp SpatialPointsDataFrame (required by @coords slot in downstream Snakemake script)
+# Convert sf -> sp SpatialPointsDataFrame (required by @coords slot in fit_radish.R)
 pts_sp <- as(pts_sf, "Spatial")
 rownames(pts_sp@coords) <- seq_len(nrow(pts_sp@coords))
 colnames(pts_sp@coords) <- c("Easting", "Northing")
@@ -47,39 +48,44 @@ if (na_pts > 0) stop(na_pts, " bear sampling points fall on NA cells after share
 sds       <- global(cov_masked, "sd", na.rm = TRUE)[, 1]
 zero_vars <- layer_names[is.na(sds) | sds == 0]
 if (length(zero_vars) > 0) {
-  warning("Zero-variance layers (raster::scale will produce NaN): ", paste(zero_vars, collapse = ", "))
+  message("Excluding zero-variance layers (sd == 0) from TSV manifest: ", paste(zero_vars, collapse = ", "))
 }
 
 pt_audit_df <- cbind(SampleID = pts_sf$SampleID, st_coordinates(pts_sf), pt_vals)
 write.csv(pt_audit_df, file.path(out_dir, "LMAV_61pts_extracted_covariates.csv"), row.names = FALSE)
 
-# 5. Write unscaled individual GeoTIFFs (downstream Snakemake script calls raster::scale())
+# 5. Write unscaled individual GeoTIFFs (fit_radish.R calls raster::scale())
 gdal_opts <- c("COMPRESS=LZW", "TILED=YES")
 for (i in seq_len(nlyr(cov_masked))) {
   nm <- layer_names[i]
   writeRaster(cov_masked[[i]],
-              file.path(abs_out_dir, "individual_layers_unscaled", paste0(nm, ".tif")),
+              file.path(unscaled_dir, paste0(nm, ".tif")),
               overwrite = TRUE, gdal = gdal_opts)
 }
 
-# 6. Build TSV manifest matching exact schema: model_name <TAB> rasters
-layer_dir       <- file.path(abs_out_dir, "individual_layers_unscaled")
+# 6. Build TSV manifest with RELATIVE paths (so Snakefile f"{BASE}/{p}" resolves cleanly)
 scales          <- c("5km", "25km", "50km")
 classes_all     <- c("water", "dev", "forest", "herb", "crop", "wetland")
 classes_no_crop <- c("water", "dev", "forest", "herb", "wetland")
 
 rows <- list()
 add_row <- function(mname, fnames) {
-  paths <- file.path(layer_dir, fnames)
-  stopifnot("Missing raster for TSV manifest" = all(file.exists(paths)))
+  base_nms <- sub("\\.tif$", "", fnames)
+  if (any(base_nms %in% zero_vars)) {
+    message("Skipping model '", mname, "' due to zero-variance layer.")
+    return(invisible(NULL))
+  }
+  disk_paths <- file.path(unscaled_dir, fnames)
+  rel_paths  <- file.path(rel_layer_dir, fnames)
+  stopifnot("Missing raster for TSV manifest" = all(file.exists(disk_paths)))
   rows[[length(rows) + 1]] <<- data.frame(
     model_name = mname,
-    rasters    = paste(paths, collapse = ","),
+    rasters    = paste(rel_paths, collapse = ","),
     stringsAsFactors = FALSE
   )
 }
 
-# Multi-class models (6 classes in water, dev, forest, herb, crop, wetland order; 5 for PLAND)
+# A. Multi-class models (6 classes for shape/clumpy/ed; 5 classes for PLAND to avoid sum-to-100% collinearity)
 for (sc in scales) {
   add_row(paste0("shape_", sc),  sprintf("%s_lsm_c_shape_mn_%s.tif", sc, classes_all))
   add_row(paste0("clumpy_", sc), sprintf("%s_lsm_c_clumpy_%s.tif",   sc, classes_all))
@@ -87,12 +93,13 @@ for (sc in scales) {
   add_row(paste0("pland_", sc),  sprintf("%s_lsm_c_pland_%s.tif",    sc, classes_no_crop))
 }
 
-# Landscape-level & single-class models
+# B. Landscape-level single-raster models (CONTAG & SPLIT — constant CONTAG skipped automatically)
 for (sc in scales) {
   add_row(paste0("contag_", sc), sprintf("%s_lsm_l_contag.tif", sc))
   add_row(paste0("split_", sc),  sprintf("%s_lsm_l_split.tif",  sc))
 }
 
+# C. Single-class single-raster models (e.g. clumpy_water_5km, pland_forest_25km)
 metric_short <- c("shape_mn" = "shape", "clumpy" = "clumpy", "pland" = "pland", "ed" = "ed")
 for (m_full in names(metric_short)) {
   m_lbl <- metric_short[[m_full]]
@@ -104,7 +111,7 @@ for (m_full in names(metric_short)) {
   }
 }
 
-# Clark distance layers + IBD null placeholder
+# D. Clark distance layers + IBD null placeholder
 for (d_nm in grep("^dist_", layer_names, value = TRUE)) {
   add_row(d_nm, paste0(d_nm, ".tif"))
 }
@@ -114,9 +121,9 @@ manifest_df <- do.call(rbind, rows)
 write.table(manifest_df, file.path(out_dir, "radish_models_unscaled.tsv"),
             sep = "\t", row.names = FALSE, quote = FALSE)
 
-# Save sp points & FST matrix ready for your Snakemake config
+# Save sp points & FST matrix ready for LMAV_landgen/config/config.yaml
 saveRDS(pts_sp,  file.path(out_dir, "LMAV_points_utm15n_sp.rds"))
 saveRDS(fst_mat, file.path(out_dir, "LMAV_fst_labeled.rds"))
 
-message("[", Sys.time(), "] Stage 04 complete: sp points, FST, and ",
-        nrow(manifest_df), " models written to ", abs_out_dir)
+message("[", Sys.time(), "] Stage 04 complete: ", nrow(manifest_df),
+        " models written to ", file.path(abs_out_dir, "radish_models_unscaled.tsv"))
